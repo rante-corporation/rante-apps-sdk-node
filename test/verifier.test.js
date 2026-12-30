@@ -94,6 +94,17 @@ test('ES256 tokens are accepted when allowed', async () => {
   assert.equal(principal.userId, doc.userId);
 });
 
+test('lifecycle events (typ secevent+jwt) are refused, other typ values are not', async () => {
+  const verifier = new RanteAppTokenVerifier({ clientId: CLIENT, authority: login.origin });
+  const withTyp = (typ) => buildToken(doc, { header: { typ } }, login, Math.floor(Date.now() / 1000));
+  for (const typ of ['secevent+jwt', 'application/secevent+jwt', 'SecEvent+JWT', 'APPLICATION/SECEVENT+JWT']) {
+    await assert.rejects(verifier.verify(withTyp(typ)), { code: 'invalid_token' }, typ);
+  }
+  for (const typ of ['JWT', 'at+jwt', undefined]) {
+    assert.equal((await verifier.verify(withTyp(typ))).tenantId, doc.tenantId, String(typ));
+  }
+});
+
 test('the principal carries the claims', async () => {
   const verifier = new RanteAppTokenVerifier({ clientId: CLIENT, authority: login.origin });
   const p = await verifier.verify(validToken({ claims: { roles: ['Reader', 7], email: 'ada@example.com' } }));

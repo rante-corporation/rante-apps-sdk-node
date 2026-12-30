@@ -1,7 +1,12 @@
 // Rante Apps server SDK for Node.js: checks the access tokens that Rante.getAccessToken() gives your app's frontend,
 // following docs/tokens.md of github.com/rante-corporation/rante-apps-sdk. Signatures and the JWKS are handled by jose.
+// The lifecycle events Rante sends your app's server are checked by ./events.js (docs/events.md), re-exported here.
 
 import { createRemoteJWKSet, customFetch, decodeProtectedHeader, errors as joseErrors, jwtVerify } from 'jose';
+
+export {
+  DEFAULT_EVENT_ISSUER, DEFAULT_EVENT_JWKS_URL, RanteEventError, RanteEventVerifier, challengeResponse, eventErrorBody
+} from './events.js';
 
 export const VERSION = '0.1.0';
 export const DEFAULT_AUTHORITY = 'https://login.rante.com';
@@ -10,6 +15,8 @@ export const FRAME_ANCESTORS = 'frame-ancestors https://portal.rante.com';
 
 const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const JWT_SHAPE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/;
+/** The typ of lifecycle events (RFC 8417), which are never access tokens. */
+const EVENT_TYP = /^(application\/)?secevent\+jwt$/i;
 const SUPPORTED_ALGORITHMS = ['RS256', 'ES256'];
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 const STATUS = {
@@ -190,6 +197,9 @@ export class RanteAppTokenVerifier {
       header = decodeProtectedHeader(token);
     } catch (cause) {
       throw invalid('The access token header cannot be read.', cause);
+    }
+    if (typeof header.typ === 'string' && EVENT_TYP.test(header.typ)) {
+      throw invalid('The token is a Rante lifecycle event (typ secevent+jwt), not an access token.');
     }
     if (!this.#algorithms.includes(header.alg)) throw invalid(`The access token is signed with ${header.alg}, which is not accepted.`);
     if (typeof header.kid !== 'string' || header.kid.length === 0) throw invalid('The access token names no signing key (kid).');

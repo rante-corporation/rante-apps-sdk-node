@@ -2,7 +2,7 @@
   "name": "@rante/apps-server",
   "version": "0.1.0",
   "private": true,
-  "description": "Rante Apps server SDK for Node.js: verify the access tokens Rante.getAccessToken() gives your app, on jose.",
+  "description": "Rante Apps server SDK for Node.js: verify the access tokens Rante.getAccessToken() gives your app, on jose, and the lifecycle events Rante sends it.",
   "license": "MIT",
   "author": "Rante Corporation",
   "homepage": "https://github.com/rante-corporation/rante-apps-sdk-node#readme",
@@ -27,7 +27,7 @@
     "node": ">=20.19"
   },
   "scripts": {
-    "test": "node --test test/verifier.test.js test/conformance.test.js",
+    "test": "node --test test/verifier.test.js test/conformance.test.js test/events.test.js test/events-conformance.test.js",
     "example": "node examples/external-app/server.js"
   },
   "dependencies": {

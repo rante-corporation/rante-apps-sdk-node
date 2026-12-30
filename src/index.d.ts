@@ -94,3 +94,82 @@ export declare function ranteAppAuth(verifier: RanteAppTokenVerifier, options?: 
 
 /** Writes a RanteAppsError as a JSON response with its status and WWW-Authenticate header. */
 export declare function sendError(res: { statusCode: number; setHeader(name: string, value: string): unknown; end(body: string): unknown }, error: RanteAppsError): void;
+
+// ----------------------------------------------------------------------------------------------- lifecycle events
+
+/** 'https://api.rante.com/api/v1/app-events/keys': the JWKS of the keys that sign lifecycle events. */
+export declare const DEFAULT_EVENT_JWKS_URL: string;
+/** 'https://api.rante.com/app-events': the issuer (iss) of every lifecycle event. */
+export declare const DEFAULT_EVENT_ISSUER: string;
+
+/** The RFC 8935 error codes. */
+export type RanteEventErrorCode =
+  | 'invalid_request'
+  | 'invalid_key'
+  | 'authentication_failed'
+  | 'invalid_issuer'
+  | 'invalid_audience';
+
+/** A refused event. Answer it with status 400 and eventErrorBody(error). */
+export declare class RanteEventError extends Error {
+  readonly name: 'RanteEventError';
+  readonly err: RanteEventErrorCode;
+  /** A short description (the message). */
+  readonly description: string;
+  /** Always 400. */
+  readonly status: 400;
+  constructor(err: RanteEventErrorCode, description: string, options?: { cause?: unknown });
+}
+
+export interface RanteEventVerifierOptions {
+  /** Your app's Application (client) ID: the audience (aud) of its events. */
+  appId: string;
+  /** Default https://api.rante.com/api/v1/app-events/keys. http is accepted for localhost only. */
+  jwksUrl?: string;
+  /** Default https://api.rante.com/app-events, compared exactly. */
+  issuer?: string;
+  /** How old a token's signing time (iat) may be, in seconds. Default 300. */
+  maxAgeSeconds?: number;
+  /** How far in the future iat may be, in seconds. Default 60. It does not extend maxAgeSeconds. */
+  clockSkewSeconds?: number;
+  /** Timeout of each request for the keys, in milliseconds. Default 5000. */
+  timeoutMs?: number;
+  /** Milliseconds since 1970, like Date.now (the default). For tests. */
+  clock?: () => number;
+  fetch?: typeof fetch;
+}
+
+/** A verified lifecycle event. */
+export interface RanteEvent<TData extends Record<string, unknown> = Record<string, unknown>> {
+  /** The event ID (jti): the same on every delivery of the event, so a repeat can be recognized. */
+  readonly id: string;
+  /** The event type without urn:rante:app-events:, such as 'app.uninstalled'. */
+  readonly type: string;
+  /** The tenant the event is about (tid), in lower case. */
+  readonly tenantId: string;
+  /** Rante's sequence number of the event (seq); 0 for app.events.* events. */
+  readonly sequence: number;
+  /** When Rante signed this delivery (iat). */
+  readonly issuedAt: Date;
+  /** When the change happened (toe). */
+  readonly occurredAt: Date;
+  /** The event's data (docs/events.md lists it for each type). */
+  readonly data: TData;
+}
+
+/** Checks lifecycle events for one app; caches Rante's event signing keys. WebCrypto and fetch only. */
+export declare class RanteEventVerifier {
+  /** Throws TypeError for invalid options. */
+  constructor(options: RanteEventVerifierOptions);
+  readonly appId: string;
+  readonly issuer: string;
+  readonly jwksUrl: string;
+  /** Verifies the body of a POST from Rante (the compact JWS). Rejects with RanteEventError. */
+  verify(token: string): Promise<RanteEvent>;
+}
+
+/** { challenge } for an app.events.verify event, to send with status 200. Throws RanteEventError for other events. */
+export declare function challengeResponse(event: RanteEvent): { challenge: string };
+
+/** The RFC 8935 body { err, description } of a refusal, to send with status 400. */
+export declare function eventErrorBody(error: RanteEventError | unknown): { err: RanteEventErrorCode; description: string };
