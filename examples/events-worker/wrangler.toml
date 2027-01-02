@@ -1,0 +1,9 @@
+# The lifecycle event endpoint on Cloudflare Workers. Pick your own name: the Worker answers at
+# https://<name>.<your subdomain>.workers.dev/rante/events.
+name = "my-rante-app-events"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+
+[vars]
+# Your app's Application (client) ID, from your listing. It is not a secret.
+APP_ID = "set-your-app-id"
